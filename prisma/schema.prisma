@@ -1,0 +1,125 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash String
+  createdAt     DateTime @default(now())
+  status        String   @default("active")
+  isAdmin       Boolean  @default(false)
+
+  // Social login (OAuth)
+  provider      String?
+  providerId    String?  @unique
+  // If a user signs in with a provider but later sets a password, we still keep passwordHash.
+
+  // Password reset
+  passwordResetToken String?
+  passwordResetExpiresAt DateTime?
+
+  sessions               Session[]
+  auditLogs              AuditLog[]
+  planSubscriptions      PlanSubscription[]
+  planCodeRedemptions   PlanCodeRedemption[]
+
+  @@index([createdAt])
+  @@index([email])
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  deviceId    String
+  refreshJti  String   @unique
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([deviceId])
+}
+
+model LoginAttempt {
+  id         String   @id @default(cuid())
+  ip         String
+  deviceId   String
+  email      String?
+  success    Boolean
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  @@index([ip, createdAt])
+  @@index([deviceId, createdAt])
+}
+
+model PlanSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planKey   String
+  status    String   @default("active")
+  startsAt  DateTime @default(now())
+  endsAt    DateTime
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, planKey, startsAt])
+}
+
+model PlanCode {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  planKey   String
+  days      Int
+  createdAt DateTime @default(now())
+  createdBy String?
+  isActive  Boolean  @default(true)
+
+  redemptions PlanCodeRedemption[]
+}
+
+model PlanCodeRedemption {
+  id         String   @id @default(cuid())
+  planCodeId String
+  planCode   PlanCode @relation(fields: [planCodeId], references: [id], onDelete: Cascade)
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  redeemedAt DateTime @default(now())
+  ip         String?
+  deviceId   String?
+
+  @@unique([planCodeId, userId])
+  @@index([redeemedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  action    String
+  meta       String?
+  ip         String?
+  deviceId   String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
