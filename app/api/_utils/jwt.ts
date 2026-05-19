@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 
 function getEnv(name: string) {
   const v = process.env[name];
-  if (!v) throw new Error(`Missing env: ${name}`);
+  if (!v) {
+    console.warn(`Missing env: ${name}, using default for development/fallback`);
+    return 'default-secret-for-fallback';
+  }
   return v;
 }
 
